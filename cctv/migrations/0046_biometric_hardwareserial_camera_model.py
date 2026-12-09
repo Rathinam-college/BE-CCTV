@@ -3,6 +3,26 @@
 from django.db import migrations, models
 
 
+def add_camera_model_if_not_exists(apps, schema_editor):
+    with schema_editor.connection.cursor() as cursor:
+        existing_columns = [
+            col.name
+            for col in schema_editor.connection.introspection.get_table_description(cursor, 'cctv_camera')
+        ]
+        if 'model' not in existing_columns:
+            cursor.execute('ALTER TABLE "cctv_camera" ADD COLUMN "model" varchar(100) NULL;')
+
+
+def reverse_camera_model(apps, schema_editor):
+    with schema_editor.connection.cursor() as cursor:
+        existing_columns = [
+            col.name
+            for col in schema_editor.connection.introspection.get_table_description(cursor, 'cctv_camera')
+        ]
+        if 'model' in existing_columns:
+            cursor.execute('ALTER TABLE "cctv_camera" DROP COLUMN "model";')
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -23,6 +43,8 @@ class Migration(migrations.Migration):
                     field=models.CharField(blank=True, max_length=100, null=True),
                 ),
             ],
-            database_operations=[]
+            database_operations=[
+                migrations.RunPython(add_camera_model_if_not_exists, reverse_code=reverse_camera_model),
+            ]
         ),
     ]

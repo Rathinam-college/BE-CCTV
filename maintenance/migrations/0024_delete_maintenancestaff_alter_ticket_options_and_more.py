@@ -4,6 +4,26 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+def add_received_date_if_not_exists(apps, schema_editor):
+    with schema_editor.connection.cursor() as cursor:
+        existing_columns = [
+            col.name
+            for col in schema_editor.connection.introspection.get_table_description(cursor, 'maintenance_ticket')
+        ]
+        if 'receivedDate' not in existing_columns:
+            cursor.execute('ALTER TABLE "maintenance_ticket" ADD COLUMN "receivedDate" date NULL;')
+
+
+def reverse_received_date(apps, schema_editor):
+    with schema_editor.connection.cursor() as cursor:
+        existing_columns = [
+            col.name
+            for col in schema_editor.connection.introspection.get_table_description(cursor, 'maintenance_ticket')
+        ]
+        if 'receivedDate' in existing_columns:
+            cursor.execute('ALTER TABLE "maintenance_ticket" DROP COLUMN "receivedDate";')
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -31,7 +51,9 @@ class Migration(migrations.Migration):
                     field=models.DateField(blank=True, null=True),
                 ),
             ],
-            database_operations=[]
+            database_operations=[
+                migrations.RunPython(add_received_date_if_not_exists, reverse_code=reverse_received_date),
+            ]
         ),
         migrations.AddField(
             model_name='ticket',
