@@ -19,6 +19,36 @@ from .models import (
     GlobalSiteConfig,
     Rack, RackRemark, RackRelocation, Division, Brand
 )
+from .validators import normalize_ip, validate_unique_global_ip
+
+
+class UniqueGlobalIPListSerializer(serializers.ListSerializer):
+    def validate(self, attrs):
+        seen = {}
+        for idx, item in enumerate(attrs, start=1):
+            ip = normalize_ip(item.get('ipAddress'))
+            if not ip:
+                continue
+            key = ip.lower()
+            if key in seen:
+                raise serializers.ValidationError({
+                    'ipAddress': (
+                        f"Duplicate IP Protocol '{ip}' repeated in batch "
+                        f"(items {seen[key]} and {idx}). Please enter unique IP addresses."
+                    )
+                })
+            seen[key] = idx
+        return super().validate(attrs)
+
+
+class UniqueGlobalIPMixin:
+    def validate_ipAddress(self, value):
+        return validate_unique_global_ip(
+            value,
+            exclude_model=self.Meta.model,
+            exclude_pk=getattr(self.instance, 'pk', None),
+            current_ip=getattr(self.instance, 'ipAddress', None),
+        )
 
 class CameraRelocationSerializer(serializers.ModelSerializer):
     userName = serializers.CharField(source='user.name', read_only=True)
@@ -36,13 +66,14 @@ class CameraRemarkSerializer(serializers.ModelSerializer):
         model = CameraRemark
         fields = ['id', 'camera', 'camera_name', 'camera_ip', 'camera_division', 'camera_location', 'remark', 'device_status', 'date', 'time', 'userName', 'createdAt']
 
-class CameraSerializer(DateCleanupMixin, serializers.ModelSerializer):
+class CameraSerializer(DateCleanupMixin, UniqueGlobalIPMixin, serializers.ModelSerializer):
     _id = serializers.IntegerField(source='id', read_only=True)
     message_history = CameraRemarkSerializer(many=True, read_only=True)
     relocations = CameraRelocationSerializer(many=True, read_only=True)
     class Meta:
         model = Camera
         fields = '__all__'
+        list_serializer_class = UniqueGlobalIPListSerializer
 
 class NVRRelocationSerializer(serializers.ModelSerializer):
     userName = serializers.CharField(source='user.name', read_only=True)
@@ -63,13 +94,14 @@ class NVRRemarkSerializer(serializers.ModelSerializer):
         model = NVRRemark
         fields = ['id', 'nvr', 'nvr_name', 'nvr_serial', 'nvr_ip', 'nvr_division', 'nvr_block', 'nvr_floor', 'nvr_room', 'remark', 'device_status', 'date', 'time', 'userName', 'createdAt']
 
-class NVRSerializer(DateCleanupMixin, serializers.ModelSerializer):
+class NVRSerializer(DateCleanupMixin, UniqueGlobalIPMixin, serializers.ModelSerializer):
     _id = serializers.IntegerField(source='id', read_only=True)
     message_history = NVRRemarkSerializer(many=True, read_only=True)
     relocations = NVRRelocationSerializer(many=True, read_only=True)
     class Meta:
         model = NVR
         fields = '__all__'
+        list_serializer_class = UniqueGlobalIPListSerializer
 
 class BiometricRelocationSerializer(serializers.ModelSerializer):
     userName = serializers.CharField(source='user.name', read_only=True)
@@ -83,13 +115,14 @@ class BiometricRemarkSerializer(serializers.ModelSerializer):
         model = BiometricRemark
         fields = ['id', 'remark', 'device_status', 'date', 'time', 'userName', 'createdAt']
 
-class BiometricSerializer(DateCleanupMixin, serializers.ModelSerializer):
+class BiometricSerializer(DateCleanupMixin, UniqueGlobalIPMixin, serializers.ModelSerializer):
     _id = serializers.IntegerField(source='id', read_only=True)
     message_history = BiometricRemarkSerializer(many=True, read_only=True)
     relocations = BiometricRelocationSerializer(many=True, read_only=True)
     class Meta:
         model = Biometric
         fields = '__all__'
+        list_serializer_class = UniqueGlobalIPListSerializer
 
 class BarrierSerializer(serializers.ModelSerializer):
     _id = serializers.IntegerField(source='id', read_only=True)
@@ -109,13 +142,14 @@ class SwitchRemarkSerializer(serializers.ModelSerializer):
         model = SwitchRemark
         fields = ['id', 'remark', 'device_status', 'date', 'time', 'userName', 'createdAt']
 
-class NetworkSwitchSerializer(DateCleanupMixin, serializers.ModelSerializer):
+class NetworkSwitchSerializer(DateCleanupMixin, UniqueGlobalIPMixin, serializers.ModelSerializer):
     _id = serializers.IntegerField(source='id', read_only=True)
     message_history = SwitchRemarkSerializer(many=True, read_only=True)
     relocations = SwitchRelocationSerializer(many=True, read_only=True)
     class Meta:
         model = NetworkSwitch
         fields = '__all__'
+        list_serializer_class = UniqueGlobalIPListSerializer
 
 class RackRelocationSerializer(serializers.ModelSerializer):
     userName = serializers.CharField(source='user.name', read_only=True)
